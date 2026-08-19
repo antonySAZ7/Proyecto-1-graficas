@@ -1,3 +1,4 @@
+mod audio;
 mod caster;
 mod framebuffer;
 mod maze;
@@ -7,6 +8,7 @@ use minifb::{Key, MouseMode, Window, WindowOptions};
 use std::f32::consts::PI;
 use std::time::{Duration, Instant};
 
+use crate::audio::Audio;
 use crate::caster::{RayHit, cast_ray};
 use crate::framebuffer::Framebuffer;
 use crate::maze::{Maze, cell_at, load_maze, normalize_angle};
@@ -47,6 +49,7 @@ fn main() {
     let mut current_fps = 0;
     let mut fps_timer = Instant::now();
     let mut game_state = GameState::Welcome;
+    let audio = Audio::new();
     let mut last_mouse_x = window
         .get_mouse_pos(MouseMode::Clamp)
         .map_or(SCREEN_WIDTH as f32 / 2.0, |pos| pos.0);
@@ -61,6 +64,9 @@ fn main() {
         match game_state {
             GameState::Welcome => {
                 if window.is_key_down(Key::Enter) {
+                    if let Some(audio) = &audio {
+                        audio.start_background();
+                    }
                     game_state = GameState::Playing;
                 }
 
@@ -71,11 +77,18 @@ fn main() {
             GameState::Playing => {
                 process_events(&window, &mut player, &maze, BLOCK_SIZE, mouse_delta_x);
                 player.a = normalize_angle(player.a);
-                collect_note(&mut maze, &player, &mut notes_found);
+                if collect_note(&mut maze, &player, &mut notes_found) {
+                    if let Some(audio) = &audio {
+                        audio.play_note_sound();
+                    }
+                }
 
                 if !goal_reached && notes_found == total_notes && reached_goal(&maze, &player) {
                     println!("Encontraste todas las notas y escapaste.");
                     goal_reached = true;
+                    if let Some(audio) = &audio {
+                        audio.play_success_sound();
+                    }
                     game_state = GameState::Success;
                 }
 
@@ -119,7 +132,7 @@ fn count_notes(maze: &Maze) -> usize {
     maze.iter().flatten().filter(|&&cell| cell == 'n').count()
 }
 
-fn collect_note(maze: &mut Maze, player: &Player, notes_found: &mut usize) {
+fn collect_note(maze: &mut Maze, player: &Player, notes_found: &mut usize) -> bool {
     let col = player.pos.x as usize / BLOCK_SIZE;
     let row = player.pos.y as usize / BLOCK_SIZE;
 
@@ -127,7 +140,10 @@ fn collect_note(maze: &mut Maze, player: &Player, notes_found: &mut usize) {
         maze[row][col] = ' ';
         *notes_found += 1;
         println!("Nota encontrada: {}", notes_found);
+        return true;
     }
+
+    false
 }
 
 fn render_first_person(framebuffer: &mut Framebuffer, maze: &Maze, player: &Player) {
