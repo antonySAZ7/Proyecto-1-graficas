@@ -46,6 +46,11 @@ impl Audio {
         self.play_tone(659.0, 260, 0.16);
     }
 
+    pub fn play_fail_sound(&self) {
+        self.play_tone(140.0, 250, 0.22);
+        self.play_tone(90.0, 350, 0.2);
+    }
+
     fn play_tone(&self, frequency: f32, duration_ms: u64, volume: f32) {
         if let Ok(sink) = Sink::try_new(&self.handle) {
             let source = SineWave::new(frequency)
